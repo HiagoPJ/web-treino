@@ -1,0 +1,46 @@
+name: Publicar versão web
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Criar pasta web
+        run: flutter create --platforms=web --org br.treinoapp .
+      - name: Nome e ícones
+        run: |
+          pip install pillow
+          python3 - <<'PY'
+          from PIL import Image
+          src = Image.open("android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png").convert("RGBA")
+          for name, size in [("Icon-192.png",192),("Icon-512.png",512),("Icon-maskable-192.png",192),("Icon-maskable-512.png",512)]:
+              src.resize((size,size), Image.LANCZOS).save("web/icons/"+name)
+          src.resize((32,32), Image.LANCZOS).save("web/favicon.png")
+          PY
+          sed -i 's/"name": "[^"]*"/"name": "Treino"/; s/"short_name": "[^"]*"/"short_name": "Treino"/' web/manifest.json
+          sed -i 's/<title>[^<]*<\/title>/<title>Treino<\/title>/; s/content="treino"/content="Treino"/' web/index.html
+      - run: flutter pub get
+      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
