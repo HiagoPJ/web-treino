@@ -20,14 +20,17 @@ jobs:
         run: flutter create --platforms=web --project-name treino --org br.treinoapp .
       - name: Nome e ícones
         run: |
-          pip install pillow
-          python3 - <<'PY'
+          SRC=android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          if [ -f "$SRC" ]; then
+            pip install pillow
+            python3 - <<'PY'
           from PIL import Image
           src = Image.open("android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png").convert("RGBA")
           for name, size in [("Icon-192.png",192),("Icon-512.png",512),("Icon-maskable-192.png",192),("Icon-maskable-512.png",512)]:
               src.resize((size,size), Image.LANCZOS).save("web/icons/"+name)
           src.resize((32,32), Image.LANCZOS).save("web/favicon.png")
           PY
+          fi
           sed -i 's/"name": "[^"]*"/"name": "Treino"/; s/"short_name": "[^"]*"/"short_name": "Treino"/' web/manifest.json
           sed -i 's/<title>[^<]*<\/title>/<title>Treino<\/title>/; s/content="treino"/content="Treino"/' web/index.html
       - run: flutter pub get
